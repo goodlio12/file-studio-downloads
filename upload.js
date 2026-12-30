@@ -251,6 +251,7 @@
     A.busy = true;
     setMsg(upMsg, '');
     var okCount = 0, failCount = 0;
+    var pendingUploads = [];
 
     function readIndex() {
       return ghFetch('/repos/' + repo + '/contents/files.json?ref=' + encodeURIComponent(branch)).then(function (res) {
@@ -286,14 +287,40 @@
           else {
             var msg = (data && data.message) || ('HTTP ' + xhr.status);
             if (xhr.status === 422 && /already_exists/i.test(msg)) msg = '同名文件已存在于本次 Release，换个文件名再试';
-            resolve({ ok: false, message: msg });
+            resolve({ ok: false, status: xhr.status, message: msg });
           }
         };
-        xhr.onerror = function () { resolve({ ok: false, message: '网络错误，上传中断' }); };
+        xhr.onerror = function () { resolve({ ok: false, status: 0, message: '网络错误 / 浏览器拦截（CORS）' }); };
         xhr.send(file);
       });
     }
 
+    function uploadToRepo(file, row) {
+      // 浏览器无法直接传到 uploads.github.com（CORS），这里把文件内容写进仓库 files/<name>，
+      // 下载地址走 github.com/.../raw/...，不依赖外部服务。
+      return file.arrayBuffer().then(function (buf) {
+        var bytes = new Uint8Array(buf);
+        var bin = '';
+        for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        var b64 = btoa(bin);
+        var path = 'files/' + encodeURIComponent(assetNameFor(file.name));
+        row.set(50, '写入仓库…');
+        function put(sha) {
+          var body = { message: '上传文件：' + file.name, content: b64, branch: branch };
+          if (sha) body.sha = sha;
+          return ghFetch('/repos/' + repo + '/contents/' + path, { method: 'PUT', body: body });
+        }
+        return ghFetch('/repos/' + repo + '/contents/' + path + '?ref=' + encodeURIComponent(branch))
+          .then(function (res) { return put(res && res.sha); })
+          .catch(function () { return put(null); })
+          .then(function () {
+            return {
+              ok: true,
+              url: 'https://github.com/' + repo + '/raw/' + encodeURIComponent(branch) + '/' + path,
+            };
+          });
+      });
+    }
     readIndex().then(function (idx) {
       return createRelease().then(function (rel) {
         var chain = Promise.resolve();
@@ -304,13 +331,25 @@
             row.set(2, '计算校验值…');
             return getFileSha(file).then(function (sha) {
               return uploadToRelease(rel, file, row).then(function (r) {
-                if (!r.ok) { row.fail(r.message); failCount++; return; }
-                okCount++;
-                var assetName = assetNameFor(file.name);
-                var url = (r.data && r.data.browser_download_url) || ('https://github.com/' + repo + '/releases/download/' + tag + '/' + encodeURIComponent(assetName));
-                idx.json.files = (idx.json.files || []).filter(function (x) { return (x.assetName || x.name) !== assetName && x.name !== file.name; });
-                idx.json.files.unshift({ name: file.name, note: note, size: file.size, uploadedAt: Date.now(), sha256: sha, assetName: assetName, url: url });
-                row.done('完成');
+                if (r.ok) {
+                  okCount++;
+                  var assetName = assetNameFor(file.name);
+                  var url = (r.data && r.data.browser_download_url) || ('https://github.com/' + repo + '/releases/download/' + tag + '/' + encodeURIComponent(assetName));
+                  pendingUploads.push({ name: file.name, note: note, size: file.size, uploadedAt: Date.now(), sha256: sha, assetName: assetName, url: url });
+                  row.done('完成');
+                  return;
+                }
+                // CORS 被拦（或上传端点不可用）→ 回退为写入仓库文件
+                if (r.status === 0 || /CORS|Failed to fetch|网络错误/i.test(r.message || '')) {
+                  return uploadToRepo(file, row).then(function (rr) {
+                    okCount++;
+                    var assetName = assetNameFor(file.name);
+                    pendingUploads.push({ name: file.name, note: note, size: file.size, uploadedAt: Date.now(), sha256: sha, assetName: assetName, url: rr.url });
+                    row.done('完成（已存进仓库）');
+                  });
+                }
+                row.fail(r.message);
+                failCount++;
               });
             }).catch(function (err) { row.fail(err.message || '上传失败'); failCount++; });
           });
@@ -322,7 +361,8 @@
       return readIndex().then(function (latest) {
         // 合并：保留最新索引里的其它文件，并加入本次成功上传的条目
         var byName = {};
-        (idx.json.files || []).forEach(function (f) { byName[f.assetName || f.name] = f; });
+        (latest.json.files || []).forEach(function (f) { byName[f.assetName || f.name] = f; });
+        (pendingUploads || []).forEach(function (f) { byName[f.assetName || f.name] = f; });
         (latest.json.files || []).forEach(function (f) { byName[f.assetName || f.name] = f; });
         var merged = Object.keys(byName).map(function (k) { return byName[k]; }).sort(function (a, b) { return (b.uploadedAt || 0) - (a.uploadedAt || 0); });
         return ghFetch('/repos/' + repo + '/contents/files.json', {
