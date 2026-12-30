@@ -79,7 +79,7 @@
     <div class="modal-box">
       <button type="button" class="modal-close" data-close-upload aria-label="关闭">✕</button>
       <h2 id="uploadTitle">上传新文件</h2>
-      <p class="modal-sub">文件会直接用你的 GitHub 账号上传到 Releases 并出现在列表里，<b>不需要手机在线</b>。需要拥有本仓库的写权限。</p>
+      <p class="modal-sub">文件会直接用你的 GitHub 账号上传到仓库，并出现在列表里，<b>不需要手机在线</b>。需要拥有本仓库的写权限（建议 Fine-grained Token：Contents 读写；或 classic：repo）。</p>
 
       <div id="uploadAuth" class="auth-step">
         <div class="auth-choice">
@@ -106,7 +106,7 @@
         <div class="drop" id="dropzone">
           <div class="drop-ico" aria-hidden="true">↑</div>
           <p>把文件拖到这里，或 <button type="button" class="linklike" id="pickBtn">选择文件</button></p>
-          <p class="drop-sub">支持多选；单个文件 ≤ 100 MB（GitHub 页面 API 上限），更大的文件建议用命令行 / 网盘</p>
+          <p class="drop-sub">支持多选；单个文件 ≤ 50 MB（GitHub 仓库文件方式的上限），更大的文件请用命令行 / 网盘</p>
           <input type="file" id="fileInput" multiple hidden>
         </div>
         <div class="field">
