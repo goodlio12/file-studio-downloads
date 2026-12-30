@@ -427,5 +427,9 @@
       ctx = c;
       state = c.getState();
     },
+    getToken: getToken,
+    clearToken: function () { saveToken(''); A.user = null; },
+    verifyToken: verifyToken,
+    promptToken: function () { openUpload(); },
   };
 })();
