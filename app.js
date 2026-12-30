@@ -155,6 +155,9 @@
       });
   }
 
+  /* 上传新文件功能在 upload.js 里，加载后调用 window.FileStudioUpload.init({...}) */
+  window.FileStudioUpload && window.FileStudioUpload.init({ getState: function () { return state; }, load: load, humanSize: humanSize, copyText: copyText, toast: toast });
+
   searchEl.addEventListener('input', function () {
     state.query = searchEl.value || '';
     renderList();
