@@ -18,7 +18,7 @@
   var GH_CLIENT_ID = ''; // 填入你自己的 GitHub OAuth App Client ID（回调地址 = 本页面 URL）。留空则使用「填 Token」。
   var GH_API = 'https://api.github.com';
   var TOKEN_KEY = 'fileroot-gh-token';
-  var MAX_UPLOAD = 100 * 1024 * 1024;
+  var MAX_UPLOAD = 50 * 1024 * 1024;
   var A = { repo: 'goodlio12/file-studio-downloads', branch: 'main', user: null, busy: false };
 
   var upModal = document.getElementById('uploadModal');
@@ -329,7 +329,7 @@
         files.forEach(function (file) {
           chain = chain.then(function () {
             var row = queueRow(file);
-            if (file.size > MAX_UPLOAD) { row.fail('超过 100 MB 上限：GitHub 网页上传限制，大文件请用 gh 命令行或网盘'); failCount++; return; }
+            if (file.size > MAX_UPLOAD) { row.fail('超过 50 MB 上限：GitHub 仓库文件方式的上限，大文件请用 gh 命令行或网盘'); failCount++; return; }
             row.set(2, '计算校验值…');
             return getFileSha(file).then(function (sha) {
               var uploadPromise = rel ? uploadToRelease(rel, file, row) : Promise.resolve({ ok: false, status: 0, message: 'CORS' });
