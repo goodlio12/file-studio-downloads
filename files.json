@@ -2,17 +2,8 @@
   "updatedAt": 1798627445652,
   "repo": "goodlio12/file-studio-downloads",
   "repoUrl": "https://github.com/goodlio12/file-studio-downloads",
-  "releaseTag": "files-20261230-184357",
+  "releaseTag": "files-20261229-012210",
   "files": [
-    {
-      "name": "upload-test.txt",
-      "note": "网页上传测试",
-      "size": 62,
-      "uploadedAt": 1798627444826,
-      "sha256": "bf7feca78b6449f094fb009b040baf465cf285965327daa240d466ba7eb8c09d",
-      "assetName": "upload-test.txt",
-      "url": "https://github.com/goodlio12/file-studio-downloads/raw/main/files/upload-test.txt"
-    },
     {
       "name": "Gmail-2023.11.26.apk",
       "note": "Gmail APK · com.google.android.gm · v2023.11.26.586591930.Release · 128.8MB",
