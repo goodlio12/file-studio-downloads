@@ -321,8 +321,10 @@
           });
       });
     }
+    // GitHub 的 release 附件上传接口不支持浏览器跨域（uploads.github.com 不回 CORS 头），
+    // 所以直接用 Contents API 把文件写进仓库 files/ 目录，download 走 raw 链接。
     readIndex().then(function (idx) {
-      return createRelease().then(function (rel) {
+      return (window.__forceReleasePath === true ? createRelease() : Promise.resolve(null)).then(function (rel) {
         var chain = Promise.resolve();
         files.forEach(function (file) {
           chain = chain.then(function () {
@@ -330,7 +332,8 @@
             if (file.size > MAX_UPLOAD) { row.fail('超过 100 MB 上限：GitHub 网页上传限制，大文件请用 gh 命令行或网盘'); failCount++; return; }
             row.set(2, '计算校验值…');
             return getFileSha(file).then(function (sha) {
-              return uploadToRelease(rel, file, row).then(function (r) {
+              var uploadPromise = rel ? uploadToRelease(rel, file, row) : Promise.resolve({ ok: false, status: 0, message: 'CORS' });
+              return uploadPromise.then(function (r) {
                 if (r.ok) {
                   okCount++;
                   var assetName = assetNameFor(file.name);
@@ -369,7 +372,7 @@
           method: 'PUT',
           body: {
             message: '更新文件列表（' + tag + '）',
-            content: utf8ToB64(JSON.stringify({ updatedAt: Date.now(), repo: repo, repoUrl: 'https://github.com/' + repo, releaseTag: tag, files: merged }, null, 2) + '\n'),
+            content: utf8ToB64(JSON.stringify({ updatedAt: Date.now(), repo: repo, repoUrl: 'https://github.com/' + repo, releaseTag: latest.json.releaseTag || tag, files: merged }, null, 2) + '\n'),
             sha: latest.sha || undefined,
             branch: branch,
           },
